@@ -50,5 +50,7 @@ class SecretStore(context: Context) {
         const val T212_SECRET = "t212.secret"
         const val COINBASE_KEY_NAME = "coinbase.keyName"
         const val COINBASE_PRIVATE_KEY = "coinbase.privateKey"
+        const val SHEET_URL = "sheet.url"
+        const val SHEET_SECRET = "sheet.secret"
     }
 }

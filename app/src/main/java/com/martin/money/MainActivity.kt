@@ -6,23 +6,25 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
 import java.time.YearMonth
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         val dao = AppDb.get(this).dao()
         val secrets = SecretStore(this)
-        setContent {
-            MaterialTheme(colorScheme = lightColorScheme(primary = Coral, secondary = IncomeBlue, primaryContainer = Color(0xFFFFE3E4))) {
-                Surface(Modifier.fillMaxSize()) { App(dao, secrets) }
-            }
-        }
+        setContent { AppTheme { Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { App(dao, secrets) } } }
     }
 }
 
@@ -31,8 +33,12 @@ sealed interface Overlay {
     data class EditSnapshot(val id: Long?) : Overlay
 }
 
-private enum class Tab(val label: String, val icon: String) {
-    Trans("Trans.", "📒"), Stats("Stats", "📊"), Accounts("Accounts", "🏦"), Invest("Invest", "📈"), More("More", "⚙️")
+private enum class Tab(val label: String, val icon: ImageVector) {
+    Trans("Ledger", Icons.Default.ReceiptLong),
+    Stats("Stats", Icons.Default.PieChart),
+    Accounts("Accounts", Icons.Default.AccountBalanceWallet),
+    Invest("Invest", Icons.Default.ShowChart),
+    More("More", Icons.Default.Settings),
 }
 
 @Composable
@@ -49,24 +55,37 @@ fun App(dao: MoneyDao, secrets: SecretStore) {
     }
 
     Scaffold(
-        topBar = { TopAppBar(title = { Text(if (tab == Tab.Trans) "Money" else tab.label) }) },
+        containerColor = MaterialTheme.colorScheme.background,
+        topBar = {
+            TopAppBar(
+                title = { Text(if (tab == Tab.Trans) "Money" else tab.label, fontWeight = FontWeight.Bold) },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
+            )
+        },
         bottomBar = {
-            NavigationBar {
+            NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
                 Tab.entries.forEach { t ->
                     NavigationBarItem(
                         selected = tab == t,
                         onClick = { tab = t },
-                        icon = { Text(t.icon) },
+                        icon = { Icon(t.icon, t.label) },
                         label = { Text(t.label) },
+                        colors = NavigationBarItemDefaults.colors(selectedIconColor = Coral, selectedTextColor = Coral,
+                            indicatorColor = MaterialTheme.colorScheme.primaryContainer),
                     )
                 }
             }
         },
         floatingActionButton = {
-            if (tab == Tab.Trans || tab == Tab.Stats) {
-                FloatingActionButton(onClick = { overlay = Overlay.EditTxn(null) }, containerColor = Coral, contentColor = Color.White) {
-                    Text("+", style = MaterialTheme.typography.headlineMedium)
+            when (tab) {
+                Tab.Trans, Tab.Stats -> FloatingActionButton(onClick = { overlay = Overlay.EditTxn(null) }, containerColor = Coral, contentColor = Color.White) {
+                    Icon(Icons.Default.Add, "Add transaction")
                 }
+                Tab.Invest -> ExtendedFloatingActionButton(
+                    onClick = { overlay = Overlay.EditSnapshot(null) }, containerColor = Coral, contentColor = Color.White,
+                    icon = { Icon(Icons.Default.Add, null) }, text = { Text("Snapshot") },
+                )
+                else -> {}
             }
         },
     ) { pad ->
@@ -75,7 +94,7 @@ fun App(dao: MoneyDao, secrets: SecretStore) {
                 Tab.Trans -> TransactionsTab(dao, month, { month = it }) { overlay = Overlay.EditTxn(it) }
                 Tab.Stats -> StatsTab(dao, month) { month = it }
                 Tab.Accounts -> AccountsTab(dao)
-                Tab.Invest -> InvestTab(dao) { overlay = Overlay.EditSnapshot(it) }
+                Tab.Invest -> InvestTab(dao, secrets) { overlay = Overlay.EditSnapshot(it) }
                 Tab.More -> MoreTab(dao, secrets)
             }
         }

@@ -34,7 +34,7 @@ fun Backup.toJson(): String = JSONObject()
         JSONObject().put("id", it.id).put("epochDay", it.epochDay).put("degiroEur", it.degiroEur)
             .put("coinbaseEur", it.coinbaseEur).put("t212Czk", it.t212Czk).put("eurCzk", it.eurCzk)
             .put("t212Principal", it.t212Principal).put("degiroPrincipal", it.degiroPrincipal)
-            .put("cryptoPrincipal", it.cryptoPrincipal)
+            .put("cryptoPrincipal", it.cryptoPrincipal).put("synced", it.synced)
     }))
     .toString(1)
 
@@ -72,7 +72,7 @@ fun parseBackup(json: String): Backup {
         Snapshot(
             it.getLong("id"), it.getLong("epochDay"), it.getDouble("degiroEur"), it.getDouble("coinbaseEur"),
             it.getDouble("t212Czk"), it.getDouble("eurCzk"), it.getDouble("t212Principal"),
-            it.getDouble("degiroPrincipal"), it.getDouble("cryptoPrincipal"),
+            it.getDouble("degiroPrincipal"), it.getDouble("cryptoPrincipal"), it.optBoolean("synced", false),
         )
     }
     return Backup(accounts, categories, txns, snapshots)

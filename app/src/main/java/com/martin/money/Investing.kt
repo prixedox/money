@@ -77,6 +77,7 @@ fun parseInvestingCsv(text: String): List<Snapshot> {
             t212Principal = num(t212P),
             degiroPrincipal = num(degiroP),
             cryptoPrincipal = num(cryptoP),
+            synced = true,
         )
     }.associateBy { it.epochDay }.values.sortedBy { it.epochDay }
 }

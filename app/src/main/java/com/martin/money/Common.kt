@@ -7,6 +7,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ChevronLeft
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -34,9 +37,10 @@ fun signColor(value: Double): Color = if (value >= 0) ProfitGreen else ExpenseRe
 @Composable
 fun MonthBar(month: YearMonth, onChange: (YearMonth) -> Unit, label: String = formatMonth(month), step: Long = 1) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-        TextButton(onClick = { onChange(month.minusMonths(step)) }) { Text("‹", style = MaterialTheme.typography.headlineSmall) }
-        Text(label, style = MaterialTheme.typography.titleMedium, modifier = Modifier.width(180.dp), textAlign = TextAlign.Center)
-        TextButton(onClick = { onChange(month.plusMonths(step)) }) { Text("›", style = MaterialTheme.typography.headlineSmall) }
+        IconButton(onClick = { onChange(month.minusMonths(step)) }) { Icon(Icons.Default.ChevronLeft, "Previous") }
+        Text(label, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
+            modifier = Modifier.width(180.dp), textAlign = TextAlign.Center)
+        IconButton(onClick = { onChange(month.plusMonths(step)) }) { Icon(Icons.Default.ChevronRight, "Next") }
     }
 }
 

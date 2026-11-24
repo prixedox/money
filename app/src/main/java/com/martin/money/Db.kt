@@ -1,6 +1,7 @@
 package com.martin.money
 
 import android.content.Context
+import androidx.room.AutoMigration
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Delete
@@ -54,6 +55,12 @@ interface MoneyDao {
     @Upsert
     suspend fun upsertSnapshot(snapshot: Snapshot)
 
+    @Query("SELECT * FROM snapshots WHERE synced = 0 ORDER BY epochDay")
+    suspend fun unsyncedSnapshots(): List<Snapshot>
+
+    @Query("UPDATE snapshots SET synced = 1 WHERE id IN (:ids)")
+    suspend fun markSynced(ids: List<Long>)
+
     @Query("DELETE FROM snapshots WHERE id = :id")
     suspend fun deleteSnapshot(id: Long)
 
@@ -96,7 +103,11 @@ interface MoneyDao {
     }
 }
 
-@Database(entities = [Account::class, Category::class, Txn::class, Snapshot::class], version = 1)
+@Database(
+    entities = [Account::class, Category::class, Txn::class, Snapshot::class],
+    version = 2,
+    autoMigrations = [AutoMigration(from = 1, to = 2)],
+)
 abstract class AppDb : RoomDatabase() {
     abstract fun dao(): MoneyDao
 

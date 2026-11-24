@@ -1,5 +1,6 @@
 package com.martin.money
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -50,4 +51,6 @@ data class Snapshot(
     val t212Principal: Double,
     val degiroPrincipal: Double,
     val cryptoPrincipal: Double,
+    /** True once this exact snapshot is written to the Google Sheet. */
+    @ColumnInfo(defaultValue = "0") val synced: Boolean = false,
 )
