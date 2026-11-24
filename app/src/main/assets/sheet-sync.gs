@@ -6,6 +6,8 @@
  */
 const SECRET = '__SECRET__';
 const DEFAULT_SHEET = 'investingData';
+// Values typed in the app. Written even over a formula: a copied "=11000+2000" must not freeze last time's value.
+const INPUTS = ['degiro', 'coinbase', 't212 czk', 'exchange rate', 't212 principal', 'degiro principal', 'crypto principal'];
 
 function doPost(e) {
   try {
@@ -47,7 +49,7 @@ function handle(body) {
         if (!(h in row.values)) return;
         const cell = sh.getRange(r, c + 1);
         if (h === 'date') cell.setValue(isoToDate(row.date));
-        else if (!cell.getFormula()) cell.setValue(row.values[h]);
+        else if (INPUTS.indexOf(h) >= 0 || !cell.getFormula()) cell.setValue(row.values[h]);
       });
       results.push({ date: row.date, row: r, updated: idx >= 0 });
     });

@@ -230,4 +230,37 @@ class LogicTest {
         assertEquals("-12 000", ThousandsTransformation.filter(androidx.compose.ui.text.AnnotatedString("-12000")).text.text)
         assertEquals("12a000", ThousandsTransformation.filter(androidx.compose.ui.text.AnnotatedString("12a000")).text.text)
     }
+
+    private fun snapOn(day: Long, t212: Double, principal: Double) = Snapshot(epochDay = day, degiroEur = 0.0, coinbaseEur = 0.0,
+        t212Czk = t212, eurCzk = 25.0, t212Principal = principal, degiroPrincipal = 0.0, cryptoPrincipal = 0.0)
+
+    @Test fun rangeStartsAtTheBaselineSnapshot() {
+        val s = listOf(snapOn(0, 100.0, 100.0), snapOn(20, 110.0, 100.0), snapOn(25, 120.0, 100.0), snapOn(35, 130.0, 110.0))
+        assertEquals(listOf(25L, 35L), rangeWindow(s, Range.LAST).map { it.epochDay })
+        assertEquals(listOf(25L, 35L), rangeWindow(s, Range.W1).map { it.epochDay })
+        assertEquals(listOf(0L, 20L, 25L, 35L), rangeWindow(s, Range.M1).map { it.epochDay })
+        assertEquals(4, rangeWindow(s, Range.ALL).size)
+        assertEquals(listOf(25L, 35L), rangeWindow(s.subList(2, 4), Range.Y1).map { it.epochDay })
+    }
+
+    @Test fun changeSeparatesDepositsFromMarket() {
+        val c = change(100.0 to 100.0, 130.0 to 110.0)
+        assertEquals(30.0, c.value, 1e-9)
+        assertEquals(10.0, c.deposits, 1e-9)
+        assertEquals(20.0, c.market, 1e-9)
+        assertEquals(20.0 / 110.0, c.marketPct, 1e-9)
+    }
+
+    @Test fun amountsCanBeTypedAsSums() {
+        assertEquals(13000.0, sumExpression("11000+2000")!!.toDouble(), 0.0)
+        assertEquals(12500.5, sumExpression("11 000 + 2 000,5-500")!!.toDouble(), 1e-9)
+        assertEquals(-29022.0, sumExpression("-29 022")!!.toDouble(), 0.0)
+        assertNull(sumExpression("11000+"))
+        assertNull(sumExpression("abc"))
+        assertNull(sumExpression(""))
+        assertEquals(1_300_050L, parseAmount("10000+3000,5"))
+        assertNull(parseAmount("100-200"))
+        assertTrue(isSum("1+2")); assertTrue(!isSum("-5")); assertTrue(!isSum("12,5"))
+        assertEquals("11 000+2 000,5", ThousandsTransformation.filter(androidx.compose.ui.text.AnnotatedString("11000+2000,5")).text.text)
+    }
 }

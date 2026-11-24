@@ -14,13 +14,24 @@ import java.time.format.DateTimeFormatter
 import kotlin.math.abs
 import kotlin.math.roundToLong
 
-/** "1 234,50", "1234.5", "1 234" → hellers. Null for empty, negative or non-numeric input. */
+/** "1 234,50", "1234.5", "11000+2000" → hellers. Null for empty, negative or non-numeric input. */
 fun parseAmount(text: String): Long? {
-    val cleaned = text.trim().replace(" ", "").replace(" ", "").replace(',', '.')
-    val value = cleaned.toBigDecimalOrNull() ?: return null
+    val value = sumExpression(text) ?: return null
     if (value.signum() < 0) return null
     return value.movePointRight(2).setScale(0, RoundingMode.HALF_UP).longValueExact()
 }
+
+private val SUM = Regex("[+-]?\\d+(\\.\\d*)?([+-]\\d+(\\.\\d*)?)*")
+
+/** Numbers joined by + and -, so two accounts can be typed as "11 000+2 000,50" instead of added up by hand. */
+fun sumExpression(text: String): BigDecimal? {
+    val t = text.replace(" ", "").replace("\u00A0", "").replace(',', '.')
+    if (!SUM.matches(t)) return null
+    return Regex("[+-]?[\\d.]+").findAll(t).fold(BigDecimal.ZERO) { acc, m -> acc + BigDecimal(m.value.removeSuffix(".").removePrefix("+")) }
+}
+
+/** True when [text] is a sum, not a single number, so the field can show the result. */
+fun isSum(text: String): Boolean = text.trim().drop(1).any { it == '+' || it == '-' }
 
 /** Czech-formatted sheet numbers: "1 016 250", "24,71", "-29 022", "42,76%". */
 fun parseCzechNumber(text: String): Double? =
@@ -54,22 +65,29 @@ fun formatNumber(value: Double, decimals: Int = 2): String {
 fun formatNumberInput(value: Double, decimals: Int = 2): String =
     String.format(java.util.Locale.ROOT, "%.${decimals}f", value).replace('.', ',')
 
-/** Shows "78800,5" as "78 800,5" while typing; the field value itself stays without spaces. */
+/** Shows "78800,5+12000" as "78 800,5+12 000" while typing; the field value itself stays without spaces. */
 object ThousandsTransformation : VisualTransformation {
     override fun filter(text: AnnotatedString): TransformedText {
         val raw = text.text
-        val start = if (raw.startsWith("-")) 1 else 0
-        val end = raw.indexOfFirst { it == ',' || it == '.' }.let { if (it < 0) raw.length else it }
-        if (end - start <= 3 || !raw.substring(start, end).all(Char::isDigit)) return TransformedText(text, OffsetMapping.Identity)
+        if (' ' in raw) return TransformedText(text, OffsetMapping.Identity)
         val out = StringBuilder()
         // toShown[i] = position of raw[i] on screen; monotonic, so the reverse mapping is a search.
         val toShown = IntArray(raw.length + 1)
-        for (i in raw.indices) {
-            if (i in start + 1 until end && (end - i) % 3 == 0) out.append(' ')
-            toShown[i] = out.length
-            out.append(raw[i])
+        var i = 0
+        while (i < raw.length) {
+            if (!raw[i].isDigit()) { toShown[i] = out.length; out.append(raw[i]); i++; continue }
+            var end = i
+            while (end < raw.length && raw[end].isDigit()) end++
+            val fraction = i > 0 && (raw[i - 1] == ',' || raw[i - 1] == '.')
+            for (k in i until end) {
+                if (!fraction && k > i && (end - k) % 3 == 0) out.append(' ')
+                toShown[k] = out.length
+                out.append(raw[k])
+            }
+            i = end
         }
         toShown[raw.length] = out.length
+        if (out.length == raw.length) return TransformedText(text, OffsetMapping.Identity)
         return TransformedText(AnnotatedString(out.toString()), object : OffsetMapping {
             override fun originalToTransformed(offset: Int) = toShown[offset]
             override fun transformedToOriginal(offset: Int) = toShown.indexOfFirst { it >= offset }

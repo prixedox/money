@@ -105,3 +105,30 @@ fun Snapshot.valueAndPrincipal(holding: Holding): Pair<Double, Double> = when (h
     Holding.DEGIRO -> degiroEur * eurCzk to degiroPrincipal
     Holding.T212 -> t212Czk to t212Principal
 }
+
+/** Time ranges of the portfolio card. [LAST] compares with the previous snapshot. */
+enum class Range(val label: String, val days: Long?) { LAST("Last", 0), W1("1W", 7), M1("1M", 30), M3("3M", 91), Y1("1Y", 365), ALL("All", null) }
+
+/**
+ * Snapshots shown for [range]: the baseline (latest snapshot on or before the range start) through the newest,
+ * so the first point is what the change is measured against. Always at least two points when there are two.
+ */
+fun rangeWindow(sorted: List<Snapshot>, range: Range): List<Snapshot> {
+    if (sorted.size < 2) return sorted
+    val days = range.days ?: return sorted
+    val start = sorted.last().epochDay - days
+    val baseline = sorted.indexOfLast { it.epochDay <= start }.coerceAtLeast(0).coerceAtMost(sorted.size - 2)
+    return sorted.subList(baseline, sorted.size)
+}
+
+/** Value change between two (value, principal) points, split into new money put in and market movement. */
+data class Change(val value: Double, val deposits: Double, val market: Double, val marketPct: Double)
+
+fun change(from: Pair<Double, Double>, to: Pair<Double, Double>): Change {
+    val value = to.first - from.first
+    val deposits = to.second - from.second
+    val market = value - deposits
+    // Measured on what was invested at the start plus what was added, so a big deposit doesn't look like a gain.
+    val base = from.first + deposits.coerceAtLeast(0.0)
+    return Change(value, deposits, market, if (base > 0) market / base else 0.0)
+}

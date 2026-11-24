@@ -32,9 +32,10 @@ function makeSheet(rows, formulas) {
   return sheet;
 }
 
-const header = ['date', 'degiro', 'stocks principal', 'profit %'];
-const rows = [header, [new Date(2026, 10, 21), 1, 10, 0.1], ['23.11.2026', 2, 20, 0.2]];
-const formulas = { '3,3': '=X3', '3,4': '=Y3' };
+const header = ['date', 'degiro', 'stocks principal', 'profit %', 'coinbase'];
+const rows = [header, [new Date(2026, 10, 21), 1, 10, 0.1, 100], ['23.11.2026', 2, 20, 0.2, 13000]];
+// coinbase typed as a sum in the sheet: a formula in an input column.
+const formulas = { '3,3': '=X3', '3,4': '=Y3', '3,5': '=11000+2000' };
 const sheet = makeSheet(rows, formulas);
 let locked = 0;
 const ctx = {
@@ -64,9 +65,12 @@ assert.deepStrictEqual(r.results[0].row, 2);
 assert.strictEqual(rows[1][1], 7);
 
 // Append a new day: previous row copied (formulas continue), inputs written.
-r = post({ secret: 's3', action: 'upsert', rows: [{ date: '2026-11-24', values: { date: '2026-11-24', degiro: 9, 'stocks principal': 1, 'profit %': 0.3 } }] });
+r = post({ secret: 's3', action: 'upsert', rows: [{ date: '2026-11-24', values: { date: '2026-11-24', degiro: 9, 'stocks principal': 1, 'profit %': 0.3, coinbase: 14500 } }] });
 assert.deepStrictEqual(r.results[0], { date: '2026-11-24', row: 4, updated: false });
 assert.strictEqual(rows[3][1], 9);
+// The copied coinbase formula from the row above is replaced by the app's value.
+assert.strictEqual(rows[3][4], 14500);
+assert.strictEqual(formulas['4,5'], undefined);
 assert.ok(rows[3][0] instanceof Date || Object.prototype.toString.call(rows[3][0]) === '[object Date]');
 assert.strictEqual(formulas['4,3'], '=X3');
 assert.strictEqual(locked, 0);

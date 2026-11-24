@@ -33,7 +33,6 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
 
-private enum class Period(val label: String, val days: Long?) { M3("3M", 92), Y1("1Y", 366), ALL("All", null) }
 
 @Composable
 fun InvestTab(dao: MoneyDao, secrets: SecretStore, open: (Long?) -> Unit) {
@@ -44,6 +43,7 @@ fun InvestTab(dao: MoneyDao, secrets: SecretStore, open: (Long?) -> Unit) {
     val sheetConnected = remember { secrets.get(SecretStore.SHEET_URL).isNotEmpty() }
     var syncing by remember { mutableStateOf(false) }
     var syncError by remember { mutableStateOf<String?>(null) }
+    var showAll by remember { mutableStateOf(false) }
 
     fun sync() {
         syncing = true
@@ -92,20 +92,28 @@ fun InvestTab(dao: MoneyDao, secrets: SecretStore, open: (Long?) -> Unit) {
                 }
             }
         }
-        item { HeroCard(last, snapshots.getOrNull(snapshots.size - 2)) }
-        if (snapshots.size >= 2) item { HistoryChart(snapshots) }
+        item { PortfolioCard(snapshots) }
         item { PlanCard(last.stats().totalCzk) }
         item { Text("Snapshots", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 4.dp)) }
         item {
             AppCard(Modifier.fillMaxWidth()) {
                 Column {
-                    snapshots.takeLast(60).reversed().forEachIndexed { i, s ->
+                    val shown = if (showAll) snapshots else snapshots.takeLast(30)
+                    shown.reversed().forEachIndexed { i, s ->
                         val st = s.stats()
+                        val prev = snapshots.getOrNull(snapshots.indexOf(s) - 1)?.stats()?.totalCzk
                         if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
                         Row(Modifier.fillMaxWidth().clickable { open(s.id) }.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text(formatDay(LocalDate.ofEpochDay(s.epochDay)), fontWeight = FontWeight.Medium)
-                                Text(formatCzk(st.totalCzk), style = MaterialTheme.typography.bodySmall, color = Muted)
+                                Row {
+                                    Text(formatCzk(st.totalCzk), style = MaterialTheme.typography.bodySmall, color = Muted)
+                                    prev?.let { p ->
+                                        val d = st.totalCzk - p
+                                        Text("  " + (if (d >= 0) "▲ " else "▼ ") + formatCzk(kotlin.math.abs(d)),
+                                            style = MaterialTheme.typography.bodySmall, color = signColor(d))
+                                    }
+                                }
                             }
                             ProfitPill(st.profitPct)
                             if (sheetConnected) Icon(
@@ -116,8 +124,9 @@ fun InvestTab(dao: MoneyDao, secrets: SecretStore, open: (Long?) -> Unit) {
                             )
                         }
                     }
-                    if (snapshots.size > 60) Text("Showing the latest 60 of ${snapshots.size}.", Modifier.padding(16.dp), color = Muted,
-                        style = MaterialTheme.typography.bodySmall)
+                    if (!showAll && snapshots.size > 30) TextButton(onClick = { showAll = true }, Modifier.padding(horizontal = 8.dp)) {
+                        Text("Show all ${snapshots.size} snapshots")
+                    }
                 }
             }
         }
@@ -132,93 +141,6 @@ private fun ProfitPill(pct: Double) {
         Modifier.clip(CircleShape).background(c.copy(alpha = 0.12f)).padding(horizontal = 10.dp, vertical = 4.dp),
         color = c, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold,
     )
-}
-
-@Composable
-private fun HeroCard(s: Snapshot, previous: Snapshot?) {
-    val st = s.stats()
-    val change = previous?.let { st.totalCzk - it.stats().totalCzk }
-    GradientCard(Modifier.fillMaxWidth(), colors = listOf(Color(0xFF1E293B), Color(0xFF334155))) {
-        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("PORTFOLIO · ${formatDay(LocalDate.ofEpochDay(s.epochDay))}", color = Color.White.copy(alpha = 0.7f),
-                style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-            Text(formatCzk(st.totalCzk), color = Color.White, style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
-            Text("€ ${groupThousands(kotlin.math.round(st.totalEur).toLong())}  ·  EUR/CZK ${formatNumber(s.eurCzk, 3)}",
-                color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.bodySmall)
-            Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                HeroPill("Profit ${formatCzk(st.profit)} · ${formatPercent(st.profitPct)}", if (st.profit >= 0) Color(0xFF4ADE80) else Color(0xFFF87171))
-                change?.let { HeroPill((if (it >= 0) "▲ " else "▼ ") + formatCzk(kotlin.math.abs(it)), if (it >= 0) Color(0xFF4ADE80) else Color(0xFFF87171)) }
-            }
-            Text("Invested ${formatCzk(st.totalPrincipal)}", color = Color.White.copy(alpha = 0.8f), modifier = Modifier.padding(top = 4.dp))
-            Spacer(Modifier.height(10.dp))
-            Row(Modifier.fillMaxWidth().height(8.dp).clip(CircleShape)) {
-                Box(Modifier.weight(st.stocksWeight.toFloat().coerceAtLeast(0.001f)).fillMaxHeight().background(Color(0xFF60A5FA)))
-                Box(Modifier.weight(st.cryptoWeight.toFloat().coerceAtLeast(0.001f)).fillMaxHeight().background(Color(0xFFFBBF24)))
-            }
-            Row(Modifier.padding(top = 6.dp)) {
-                AllocationLabel("Stocks", st.stocksWeight, st.stocksCzk, st.stocksProfit, Color(0xFF60A5FA), Modifier.weight(1f))
-                AllocationLabel("Crypto", st.cryptoWeight, st.cryptoCzk, st.cryptoProfit, Color(0xFFFBBF24), Modifier.weight(1f))
-            }
-        }
-    }
-}
-
-@Composable
-private fun HeroPill(text: String, color: Color) {
-    Text(text, Modifier.clip(CircleShape).background(color.copy(alpha = 0.18f)).padding(horizontal = 10.dp, vertical = 4.dp),
-        color = color, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-}
-
-@Composable
-private fun AllocationLabel(name: String, weight: Double, value: Double, profit: Double, dot: Color, modifier: Modifier) {
-    Column(modifier) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(8.dp).clip(CircleShape).background(dot))
-            Text("  $name ${formatPercent(weight)}", color = Color.White, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
-        }
-        Text(formatCzk(value), color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.bodySmall)
-        Text((if (profit >= 0) "+" else "") + formatCzk(profit), color = if (profit >= 0) Color(0xFF4ADE80) else Color(0xFFF87171),
-            style = MaterialTheme.typography.bodySmall)
-    }
-}
-
-@Composable
-private fun HistoryChart(all: List<Snapshot>) {
-    var period by remember { mutableStateOf(Period.Y1) }
-    val from = period.days?.let { all.last().epochDay - it }
-    var holding by remember { mutableStateOf(Holding.ALL) }
-    val snapshots = all.filter { from == null || it.epochDay >= from }.takeIf { it.size >= 2 } ?: all
-    val points = snapshots.map { it.valueAndPrincipal(holding) }
-    AppCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp)) {
-            Row(Modifier.horizontalScroll(rememberScrollState())) {
-                Holding.entries.forEach { h ->
-                    FilterChip(holding == h, { holding = h }, { Text(h.label) }, Modifier.padding(end = 6.dp))
-                }
-            }
-            val (value, principal) = points.last()
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(formatCzk(value), Modifier.padding(end = 8.dp), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                if (principal > 0) ProfitPill((value - principal) / principal)
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("● Value", color = Coral, style = MaterialTheme.typography.labelMedium)
-                Text("   ● Invested", color = IncomeBlue, style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f))
-                Period.entries.forEach { p ->
-                    FilterChip(period == p, { period = p }, { Text(p.label) }, Modifier.padding(start = 4.dp))
-                }
-            }
-            LineChart(
-                xs = snapshots.map { it.epochDay },
-                series = listOf(Coral to points.map { it.first }, IncomeBlue to points.map { it.second }),
-                modifier = Modifier.padding(top = 8.dp),
-            )
-            Row {
-                Text(formatDay(LocalDate.ofEpochDay(snapshots.first().epochDay)), Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = Muted)
-                Text(formatDay(LocalDate.ofEpochDay(snapshots.last().epochDay)), style = MaterialTheme.typography.labelSmall, color = Muted)
-            }
-        }
-    }
 }
 
 private class PlanPrefs(context: Context) {
@@ -302,7 +224,7 @@ fun EditSnapshotScreen(dao: MoneyDao, secrets: SecretStore, snapshotId: Long?, c
     var pickDate by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
 
-    val parsed = fields.keys.associateWith { parseCzechNumber(fields.getValue(it)) }
+    val parsed = fields.keys.associateWith { sumExpression(fields.getValue(it))?.toDouble() }
     val draft = if (parsed.values.all { it != null }) Snapshot(
         id = base.id, epochDay = date.toEpochDay(), degiroEur = parsed["degiro"]!!, coinbaseEur = parsed["coinbase"]!!,
         t212Czk = parsed["t212"]!!, eurCzk = parsed["rate"]!!, t212Principal = parsed["t212P"]!!,
@@ -434,6 +356,15 @@ private fun SnapField(label: String, unit: String, key: String, fields: MutableM
         isError = parsed[key] == null, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
         visualTransformation = ThousandsTransformation,
         shape = MaterialTheme.shapes.small,
-        supportingText = status?.let { (ok, text) -> { Text(text, color = when (ok) { true -> ProfitGreen; false -> ExpenseRed; null -> Muted }) } },
+        // Not every keyboard's number pad has "+", so the field offers its own for adding up two accounts.
+        trailingIcon = { IconButton(onClick = { fields[key] = fields.getValue(key) + "+" }) { Icon(Icons.Default.Add, "Add another amount") } },
+        supportingText = {
+            val text = fields.getValue(key)
+            val sum = parsed[key]?.takeIf { isSum(text) }
+            when {
+                sum != null -> Text("= ${formatNumber(sum, if (sum % 1.0 == 0.0) 0 else 2)} ${unit}".trim(), color = IncomeBlue, fontWeight = FontWeight.SemiBold)
+                status != null -> Text(status.second, color = when (status.first) { true -> ProfitGreen; false -> ExpenseRed; null -> Muted })
+            }
+        },
     )
 }
