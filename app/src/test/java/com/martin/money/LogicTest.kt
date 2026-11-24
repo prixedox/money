@@ -209,4 +209,25 @@ class LogicTest {
         assertEquals(3000.0 to 2400.0, s.valueAndPrincipal(Holding.STOCKS))
         assertEquals(3250.0 to 2700.0, s.valueAndPrincipal(Holding.ALL))
     }
+
+    @Test fun numbersGetThousandsSpaces() {
+        assertEquals("78 800", formatNumber(78800.0, 0))
+        assertEquals("-1 234 567,50", formatNumber(-1234567.5))
+        assertEquals("25,123", formatNumber(25.123, 3))
+        assertEquals("78800,00", formatNumberInput(78800.0))
+        assertEquals("78 800 Kč", formatAmount(78_800_00))
+    }
+
+    @Test fun typingShowsThousandsSpacesWithCursorMapping() {
+        val t = ThousandsTransformation.filter(androidx.compose.ui.text.AnnotatedString("1234567,5"))
+        assertEquals("1 234 567,5", t.text.text)
+        assertEquals(0, t.offsetMapping.originalToTransformed(0))
+        assertEquals(2, t.offsetMapping.originalToTransformed(1))
+        assertEquals(11, t.offsetMapping.originalToTransformed(9))
+        assertEquals(1, t.offsetMapping.transformedToOriginal(2))
+        assertEquals(9, t.offsetMapping.transformedToOriginal(11))
+        assertEquals("999", ThousandsTransformation.filter(androidx.compose.ui.text.AnnotatedString("999")).text.text)
+        assertEquals("-12 000", ThousandsTransformation.filter(androidx.compose.ui.text.AnnotatedString("-12000")).text.text)
+        assertEquals("12a000", ThousandsTransformation.filter(androidx.compose.ui.text.AnnotatedString("12a000")).text.text)
+    }
 }

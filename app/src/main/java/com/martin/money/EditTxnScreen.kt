@@ -134,7 +134,7 @@ fun EditTxnScreen(dao: MoneyDao, txnId: Long?, close: () -> Unit) {
                 placeholder = { Text("0", Modifier.fillMaxWidth(), textAlign = TextAlign.Center, style = MaterialTheme.typography.displaySmall) },
                 suffix = { Text("Kč", style = MaterialTheme.typography.titleLarge, color = color) },
                 singleLine = true, isError = showErrors && amountValue == null,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), visualTransformation = ThousandsTransformation,
                 textStyle = MaterialTheme.typography.displaySmall.copy(color = color, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center),
                 shape = MaterialTheme.shapes.medium,
                 colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = color, unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,

@@ -1,5 +1,9 @@
 package com.martin.money
 
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.input.OffsetMapping
+import androidx.compose.ui.text.input.TransformedText
+import androidx.compose.ui.text.input.VisualTransformation
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.time.Instant
@@ -37,8 +41,41 @@ fun formatAmountInput(hellers: Long): String =
 /** Whole crowns, for investment values that are tracked without hellers. */
 fun formatCzk(value: Double): String = formatAmount(value.roundToLong() * 100)
 
-fun formatNumber(value: Double, decimals: Int = 2): String =
+/** Czech style for display: "78 800,50". */
+fun formatNumber(value: Double, decimals: Int = 2): String {
+    val plain = formatNumberInput(value, decimals)
+    val sign = if (plain.startsWith("-")) "-" else ""
+    val whole = plain.removePrefix("-").substringBefore(',')
+    val fraction = plain.substringAfter(',', "")
+    return sign + groupThousands(whole.toLong()) + if (fraction.isEmpty()) "" else ",$fraction"
+}
+
+/** Without thousands spaces, for text fields; [ThousandsTransformation] adds them on screen. */
+fun formatNumberInput(value: Double, decimals: Int = 2): String =
     String.format(java.util.Locale.ROOT, "%.${decimals}f", value).replace('.', ',')
+
+/** Shows "78800,5" as "78 800,5" while typing; the field value itself stays without spaces. */
+object ThousandsTransformation : VisualTransformation {
+    override fun filter(text: AnnotatedString): TransformedText {
+        val raw = text.text
+        val start = if (raw.startsWith("-")) 1 else 0
+        val end = raw.indexOfFirst { it == ',' || it == '.' }.let { if (it < 0) raw.length else it }
+        if (end - start <= 3 || !raw.substring(start, end).all(Char::isDigit)) return TransformedText(text, OffsetMapping.Identity)
+        val out = StringBuilder()
+        // toShown[i] = position of raw[i] on screen; monotonic, so the reverse mapping is a search.
+        val toShown = IntArray(raw.length + 1)
+        for (i in raw.indices) {
+            if (i in start + 1 until end && (end - i) % 3 == 0) out.append(' ')
+            toShown[i] = out.length
+            out.append(raw[i])
+        }
+        toShown[raw.length] = out.length
+        return TransformedText(AnnotatedString(out.toString()), object : OffsetMapping {
+            override fun originalToTransformed(offset: Int) = toShown[offset]
+            override fun transformedToOriginal(offset: Int) = toShown.indexOfFirst { it >= offset }
+        })
+    }
+}
 
 fun formatPercent(fraction: Double): String = formatNumber(fraction * 100) + " %"
 

@@ -104,7 +104,7 @@ private fun AccountDialog(dao: MoneyDao, account: Account, balanceNow: Long, clo
                 }
                 OutlinedTextField(
                     current, { current = it }, label = { Text("Current balance (Kč)") }, singleLine = true, isError = currentValue == null,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), visualTransformation = ThousandsTransformation,
                     supportingText = {
                         val start = currentValue?.let { initialBalanceFor(account, balanceNow, it) }
                         Text(if (start == null) "Enter a number" else "Starting balance before all transactions: ${formatAmount(start)}")

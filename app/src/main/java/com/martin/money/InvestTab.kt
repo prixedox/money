@@ -260,7 +260,7 @@ private fun PlanCard(currentTotal: Double) {
 @Composable
 private fun PlanField(label: String, value: String, error: Boolean, modifier: Modifier, onChange: (String) -> Unit) {
     OutlinedTextField(value, onChange, modifier, label = { Text(label) }, singleLine = true, isError = error,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), visualTransformation = ThousandsTransformation)
 }
 
 @Composable
@@ -408,7 +408,7 @@ fun EditSnapshotScreen(dao: MoneyDao, secrets: SecretStore, snapshotId: Long?, c
 }
 
 private fun num(v: Double, decimals: Int = 2): String =
-    if (v % 1.0 == 0.0) v.toLong().toString() else formatNumber(v, decimals)
+    if (v % 1.0 == 0.0) v.toLong().toString() else formatNumberInput(v, decimals)
 
 @Composable
 private fun SnapField(label: String, unit: String, key: String, fields: MutableMap<String, String>, parsed: Map<String, Double?>, status: Pair<Boolean?, String>?) {
@@ -416,6 +416,7 @@ private fun SnapField(label: String, unit: String, key: String, fields: MutableM
         fields.getValue(key), { fields[key] = it }, Modifier.fillMaxWidth(), label = { Text(label) }, singleLine = true,
         suffix = { if (unit.isNotEmpty()) Text(unit, color = Muted) },
         isError = parsed[key] == null, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+        visualTransformation = ThousandsTransformation,
         shape = MaterialTheme.shapes.small,
         supportingText = status?.let { (ok, text) -> { Text(text, color = when (ok) { true -> ProfitGreen; false -> ExpenseRed; null -> Muted }) } },
     )
