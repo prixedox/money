@@ -90,6 +90,21 @@ interface MoneyDao {
         insertTxns(plan.txns)
     }
 
+    @Query("DELETE FROM snapshots WHERE id IN (:ids)")
+    suspend fun deleteSnapshots(ids: List<Long>)
+
+    @Upsert
+    suspend fun upsertSnapshots(list: List<Snapshot>)
+
+    /** Applies the sheet's rows on top of the current local ones in one transaction; returns how many rows changed. */
+    @Transaction
+    suspend fun mergeSheetSnapshots(sheet: List<Snapshot>): Int {
+        val merge = mergeFromSheet(allSnapshotsOnce(), sheet)
+        upsertSnapshots(merge.upserts)
+        deleteSnapshots(merge.deleteIds)
+        return merge.upserts.size + merge.deleteIds.size
+    }
+
     @Transaction
     suspend fun replaceSnapshots(list: List<Snapshot>) {
         clearSnapshots()

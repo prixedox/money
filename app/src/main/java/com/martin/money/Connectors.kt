@@ -172,6 +172,8 @@ fun fetchCoinbase(keyName: String, privateKeyPem: String): CoinbaseValue {
 
 // ---- Google Sheet (shared by link) as CSV ----
 
+const val INVESTING_SHEET = "https://docs.google.com/spreadsheets/d/1Ovpe51wyBEQTcMjwtOsr-I0RM6D9wscRgCx6aafNwC0/edit"
+
 fun sheetCsvUrl(sheetUrlOrId: String): String {
     val id = Regex("/d/([A-Za-z0-9_-]+)").find(sheetUrlOrId)?.groupValues?.get(1)
         ?: sheetUrlOrId.trim().takeIf { it.matches(Regex("[A-Za-z0-9_-]{20,}")) }

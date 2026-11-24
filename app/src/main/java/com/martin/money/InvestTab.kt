@@ -43,6 +43,26 @@ fun InvestTab(dao: MoneyDao, secrets: SecretStore, open: (Long?) -> Unit) {
     val unsynced = snapshots.count { !it.synced }
     val sheetConnected = remember { secrets.get(SecretStore.SHEET_URL).isNotEmpty() }
     var syncing by remember { mutableStateOf(false) }
+    var syncError by remember { mutableStateOf<String?>(null) }
+
+    fun sync() {
+        syncing = true
+        scope.launch {
+            runCatching { withContext(Dispatchers.IO) { syncWithSheet(dao, secrets) } }
+                .onSuccess { r ->
+                    syncError = null
+                    val parts = listOfNotNull(
+                        "wrote ${r.pushed} to the sheet".takeIf { r.pushed > 0 },
+                        "updated ${r.pulled} from the sheet".takeIf { r.pulled > 0 },
+                    )
+                    if (parts.isNotEmpty()) toast(context, "Google Sheet: " + parts.joinToString(", "))
+                }
+                .onFailure { syncError = it.message ?: it.toString() }
+            syncing = false
+        }
+    }
+    // Every time the tab opens, so edits made directly in the sheet show up without a manual import.
+    LaunchedEffect(Unit) { sync() }
 
     LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         val last = snapshots.lastOrNull()
@@ -59,20 +79,16 @@ fun InvestTab(dao: MoneyDao, secrets: SecretStore, open: (Long?) -> Unit) {
             }
             return@LazyColumn
         }
-        if (unsynced > 0 && sheetConnected) item {
+        val error = syncError
+        if (error != null || (unsynced > 0 && sheetConnected)) item {
             AppCard(Modifier.fillMaxWidth()) {
                 Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.CloudUpload, null, tint = IncomeBlue)
-                    Text("$unsynced snapshot${if (unsynced > 1) "s" else ""} not in Google Sheet", Modifier.weight(1f).padding(start = 12.dp))
-                    TextButton(enabled = !syncing, onClick = {
-                        syncing = true
-                        scope.launch {
-                            runCatching { withContext(Dispatchers.IO) { syncSnapshots(dao, secrets) } }
-                                .onSuccess { toast(context, "Wrote $it rows to Google Sheet") }
-                                .onFailure { toast(context, "Sync failed: ${it.message}") }
-                            syncing = false
-                        }
-                    }) { Text(if (syncing) "Syncing…" else "Sync") }
+                    Icon(if (error != null) Icons.Default.CloudOff else Icons.Default.CloudUpload, null, tint = if (error != null) ExpenseRed else IncomeBlue)
+                    Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                        if (unsynced > 0 && sheetConnected) Text("$unsynced snapshot${if (unsynced > 1) "s" else ""} not in Google Sheet")
+                        if (error != null) Text("Sheet sync failed: $error", color = ExpenseRed, style = MaterialTheme.typography.bodySmall)
+                    }
+                    TextButton(enabled = !syncing, onClick = { sync() }) { Text(if (syncing) "Syncing…" else "Sync") }
                 }
             }
         }

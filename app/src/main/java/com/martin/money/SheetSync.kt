@@ -81,3 +81,40 @@ suspend fun syncSnapshots(dao: MoneyDao, secrets: SecretStore): Int {
     dao.markSynced(pending.map { it.id })
     return pending.size
 }
+
+data class SheetMerge(val upserts: List<Snapshot>, val deleteIds: List<Long>)
+
+/**
+ * Brings [local] in line with the [sheet] rows, matched by date. Unsynced local rows win: they were edited in
+ * the app and are still on their way to the sheet. A synced local row missing from the sheet was deleted there.
+ */
+fun mergeFromSheet(local: List<Snapshot>, sheet: List<Snapshot>): SheetMerge {
+    require(sheet.isNotEmpty()) { "The investing sheet returned no rows; local snapshots left untouched." }
+    val localByDay = local.associateBy { it.epochDay }
+    val sheetDays = sheet.map { it.epochDay }.toSet()
+    val upserts = sheet.mapNotNull { row ->
+        val mine = localByDay[row.epochDay]
+        when {
+            mine == null -> row.copy(id = 0, synced = true)
+            !mine.synced -> null
+            mine.copy(id = 0) == row.copy(id = 0, synced = true) -> null
+            else -> row.copy(id = mine.id, synced = true)
+        }
+    }
+    val deletes = local.filter { it.synced && it.epochDay !in sheetDays }.map { it.id }
+    return SheetMerge(upserts, deletes)
+}
+
+/**
+ * Two-way sync: first writes unsynced app snapshots (when write-back is connected), then pulls the sheet.
+ * The pull runs even when the push fails, because unsynced rows are kept by [mergeFromSheet] anyway.
+ */
+suspend fun syncWithSheet(dao: MoneyDao, secrets: SecretStore): SheetSyncResult {
+    val push = if (secrets.get(SecretStore.SHEET_URL).isNotEmpty()) runCatching { syncSnapshots(dao, secrets) } else Result.success(0)
+    val pull = runCatching { dao.mergeSheetSnapshots(parseInvestingCsv(fetchSheetCsv(INVESTING_SHEET))) }
+    val errors = listOfNotNull(push.exceptionOrNull()?.let { "upload: ${it.message}" }, pull.exceptionOrNull()?.let { "download: ${it.message}" })
+    if (errors.isNotEmpty()) throw java.io.IOException(errors.joinToString("; "), push.exceptionOrNull() ?: pull.exceptionOrNull())
+    return SheetSyncResult(push.getOrThrow(), pull.getOrThrow())
+}
+
+data class SheetSyncResult(val pushed: Int, val pulled: Int)

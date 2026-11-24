@@ -94,4 +94,26 @@ class SheetSyncTest {
             stop()
         }
     }
+
+    private fun snap(id: Long, day: Long, degiro: Double, synced: Boolean) = Snapshot(id = id, epochDay = day, degiroEur = degiro,
+        coinbaseEur = 1.0, t212Czk = 2.0, eurCzk = 25.0, t212Principal = 3.0, degiroPrincipal = 4.0, cryptoPrincipal = 5.0, synced = synced)
+
+    @Test fun pullAddsChangesAndDeletesButKeepsUnsyncedAppEdits() {
+        val local = listOf(
+            snap(1, 100, 10.0, synced = true),  // unchanged in sheet
+            snap(2, 101, 10.0, synced = true),  // edited in sheet
+            snap(3, 102, 10.0, synced = true),  // deleted in sheet
+            snap(4, 103, 99.0, synced = false), // edited in app, not pushed yet
+            snap(5, 104, 10.0, synced = false), // new in app, not pushed yet
+        )
+        val sheet = listOf(snap(0, 100, 10.0, true), snap(0, 101, 20.0, true), snap(0, 103, 10.0, true), snap(0, 105, 30.0, true))
+        val m = mergeFromSheet(local, sheet)
+        assertEquals(listOf(snap(2, 101, 20.0, true), snap(0, 105, 30.0, true)), m.upserts)
+        assertEquals(listOf(3L), m.deleteIds)
+    }
+
+    @Test fun emptySheetNeverWipesLocalData() {
+        val error = runCatching { mergeFromSheet(listOf(snap(1, 100, 10.0, true)), emptyList()) }.exceptionOrNull()
+        assertTrue(error is IllegalArgumentException)
+    }
 }

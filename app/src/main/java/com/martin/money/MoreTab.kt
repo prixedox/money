@@ -24,7 +24,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
 
-private const val DEFAULT_SHEET = "https://docs.google.com/spreadsheets/d/1Ovpe51wyBEQTcMjwtOsr-I0RM6D9wscRgCx6aafNwC0/edit"
 
 private sealed interface Pending {
     data class Ledger(val plan: ImportPlan, val summary: String) : Pending
@@ -38,7 +37,7 @@ fun MoreTab(dao: MoneyDao, secrets: SecretStore) {
     val scope = rememberCoroutineScope()
     var pending by remember { mutableStateOf<Pending?>(null) }
     var busy by remember { mutableStateOf(false) }
-    var sheet by remember { mutableStateOf(DEFAULT_SHEET) }
+    var sheet by remember { mutableStateOf(INVESTING_SHEET) }
 
     /** Runs [block] off the main thread; any failure is shown to the user with its message. */
     fun work(label: String, block: suspend () -> Unit) = scope.launch {
