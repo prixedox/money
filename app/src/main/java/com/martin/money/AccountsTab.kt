@@ -78,19 +78,19 @@ fun AccountsTab(dao: MoneyDao) {
             }
         }
     }
-    editing?.let { AccountDialog(dao, it) { editing = null } }
+    editing?.let { AccountDialog(dao, it, balance[it.id] ?: 0L) { editing = null } }
 }
 
 @Composable
-private fun AccountDialog(dao: MoneyDao, account: Account, close: () -> Unit) {
+private fun AccountDialog(dao: MoneyDao, account: Account, balanceNow: Long, close: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var name by remember { mutableStateOf(account.name) }
     var group by remember { mutableStateOf(account.groupName) }
-    var initial by remember { mutableStateOf(formatAmountInput(kotlin.math.abs(account.initialBalance))) }
-    var negative by remember { mutableStateOf(account.initialBalance < 0) }
-    val initialValue = parseAmount(initial)
-    val valid = name.isNotBlank() && group.isNotBlank() && initialValue != null
+    var current by remember { mutableStateOf(formatAmountInput(kotlin.math.abs(balanceNow))) }
+    var negative by remember { mutableStateOf(balanceNow < 0) }
+    val currentValue = parseAmount(current)?.let { if (negative) -it else it }
+    val valid = name.isNotBlank() && group.isNotBlank() && currentValue != null
 
     AlertDialog(
         onDismissRequest = close,
@@ -103,9 +103,12 @@ private fun AccountDialog(dao: MoneyDao, account: Account, close: () -> Unit) {
                     listOf("Cash", "Accounts", "Card", "Savings").forEach { g -> FilterChip(group == g, { group = g }, { Text(g) }) }
                 }
                 OutlinedTextField(
-                    initial, { initial = it }, label = { Text("Starting balance (Kč)") }, singleLine = true, isError = initialValue == null,
+                    current, { current = it }, label = { Text("Current balance (Kč)") }, singleLine = true, isError = currentValue == null,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    supportingText = { Text("Balance before your first transaction in the app") },
+                    supportingText = {
+                        val start = currentValue?.let { initialBalanceFor(account, balanceNow, it) }
+                        Text(if (start == null) "Enter a number" else "Starting balance before all transactions: ${formatAmount(start)}")
+                    },
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(negative, { negative = it }); Text("Debt (negative balance)")
@@ -117,7 +120,7 @@ private fun AccountDialog(dao: MoneyDao, account: Account, close: () -> Unit) {
                 scope.launch {
                     runCatching {
                         dao.upsertAccount(account.copy(name = name.trim(), groupName = group.trim(),
-                            initialBalance = initialValue!! * if (negative) -1 else 1))
+                            initialBalance = initialBalanceFor(account, balanceNow, currentValue!!)))
                     }.onSuccess { close() }.onFailure { toast(context, "Could not save: an account named '${name.trim()}' probably exists already.") }
                 }
             }) { Text("Save") }

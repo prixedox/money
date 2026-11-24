@@ -37,3 +37,7 @@ fun categoryTotals(txns: List<Txn>, categories: List<Category>, type: TxnType): 
         .map { (topId, list) -> CategoryTotal(topId, topId?.let { byId[it]?.name } ?: "Uncategorized", list.sumOf { it.amount }) }
         .sortedByDescending { it.total }
 }
+
+/** The initial balance that makes [account] end at [current], given the transactions behind [balanceNow]. */
+fun initialBalanceFor(account: Account, balanceNow: Long, current: Long): Long =
+    current - (balanceNow - account.initialBalance)

@@ -184,4 +184,29 @@ class LogicTest {
         assertEquals(0x08, bytes[6].toInt() and 0x08)
         assertEquals(listOf(listOf("Date")), readXlsx(bytes))
     }
+
+    @Test fun initialBalanceMakesAccountEndAtCurrentBalance() {
+        val bank = Account(id = 1, name = "Bank", groupName = "Accounts", initialBalance = 500_00)
+        val cash = Account(id = 2, name = "Cash", groupName = "Cash")
+        val txns = listOf(
+            Txn(type = TxnType.INCOME, date = 0, accountId = 1, amount = 20_000_00),
+            Txn(type = TxnType.TRANSFER, date = 0, accountId = 1, toAccountId = 2, amount = 1_000_00),
+            Txn(type = TxnType.EXPENSE, date = 0, accountId = 2, amount = 2_200_00),
+        )
+        val now = balances(listOf(bank, cash), txns)
+        val fixedBank = bank.copy(initialBalance = initialBalanceFor(bank, now.getValue(1), 47_826_00))
+        val fixedCash = cash.copy(initialBalance = initialBalanceFor(cash, now.getValue(2), 0))
+        assertEquals(1_200_00L, fixedCash.initialBalance)
+        assertEquals(mapOf(1L to 47_826_00L, 2L to 0L), balances(listOf(fixedBank, fixedCash), txns))
+    }
+
+    @Test fun holdingsSplitThePortfolio() {
+        val s = Snapshot(epochDay = 0, degiroEur = 100.0, coinbaseEur = 10.0, t212Czk = 500.0, eurCzk = 25.0,
+            t212Principal = 400.0, degiroPrincipal = 2000.0, cryptoPrincipal = 300.0)
+        assertEquals(2500.0 to 2000.0, s.valueAndPrincipal(Holding.DEGIRO))
+        assertEquals(500.0 to 400.0, s.valueAndPrincipal(Holding.T212))
+        assertEquals(250.0 to 300.0, s.valueAndPrincipal(Holding.CRYPTO))
+        assertEquals(3000.0 to 2400.0, s.valueAndPrincipal(Holding.STOCKS))
+        assertEquals(3250.0 to 2700.0, s.valueAndPrincipal(Holding.ALL))
+    }
 }

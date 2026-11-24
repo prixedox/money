@@ -93,3 +93,15 @@ fun requiredMonthlyContribution(target: Double, current: Double, years: Int, ann
     if (currentGrown >= target) return 0.0
     return if (r == 0.0) (target - currentGrown) / n else (target - currentGrown) * r / ((1 + r).pow(n) - 1)
 }
+
+/** What the investing chart shows: the whole portfolio, one asset class, or one broker. */
+enum class Holding(val label: String) { ALL("All"), STOCKS("Stocks"), CRYPTO("Crypto"), DEGIRO("Degiro"), T212("T212") }
+
+/** Value and invested principal in CZK of [holding]. Coinbase is the only crypto broker, so Crypto covers it. */
+fun Snapshot.valueAndPrincipal(holding: Holding): Pair<Double, Double> = when (holding) {
+    Holding.ALL -> stats().let { it.totalCzk to it.totalPrincipal }
+    Holding.STOCKS -> stats().let { it.stocksCzk to it.stocksPrincipal }
+    Holding.CRYPTO -> coinbaseEur * eurCzk to cryptoPrincipal
+    Holding.DEGIRO -> degiroEur * eurCzk to degiroPrincipal
+    Holding.T212 -> t212Czk to t212Principal
+}

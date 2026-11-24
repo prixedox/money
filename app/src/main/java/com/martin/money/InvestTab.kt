@@ -5,6 +5,7 @@ package com.martin.money
 import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -169,9 +170,21 @@ private fun AllocationLabel(name: String, weight: Double, value: Double, profit:
 private fun HistoryChart(all: List<Snapshot>) {
     var period by remember { mutableStateOf(Period.Y1) }
     val from = period.days?.let { all.last().epochDay - it }
+    var holding by remember { mutableStateOf(Holding.ALL) }
     val snapshots = all.filter { from == null || it.epochDay >= from }.takeIf { it.size >= 2 } ?: all
+    val points = snapshots.map { it.valueAndPrincipal(holding) }
     AppCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp)) {
+            Row(Modifier.horizontalScroll(rememberScrollState())) {
+                Holding.entries.forEach { h ->
+                    FilterChip(holding == h, { holding = h }, { Text(h.label) }, Modifier.padding(end = 6.dp))
+                }
+            }
+            val (value, principal) = points.last()
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(formatCzk(value), Modifier.padding(end = 8.dp), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                if (principal > 0) ProfitPill((value - principal) / principal)
+            }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("● Value", color = Coral, style = MaterialTheme.typography.labelMedium)
                 Text("   ● Invested", color = IncomeBlue, style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f))
@@ -179,10 +192,9 @@ private fun HistoryChart(all: List<Snapshot>) {
                     FilterChip(period == p, { period = p }, { Text(p.label) }, Modifier.padding(start = 4.dp))
                 }
             }
-            val stats = snapshots.map { it.stats() }
             LineChart(
                 xs = snapshots.map { it.epochDay },
-                series = listOf(Coral to stats.map { it.totalCzk }, IncomeBlue to stats.map { it.totalPrincipal }),
+                series = listOf(Coral to points.map { it.first }, IncomeBlue to points.map { it.second }),
                 modifier = Modifier.padding(top = 8.dp),
             )
             Row {
