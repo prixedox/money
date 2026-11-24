@@ -10,6 +10,7 @@ import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.Transaction
+import androidx.room.Update
 import androidx.room.Upsert
 import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
@@ -103,6 +104,18 @@ interface MoneyDao {
         upsertSnapshots(merge.upserts)
         deleteSnapshots(merge.deleteIds)
         return merge.upserts.size + merge.deleteIds.size
+    }
+
+    @Update suspend fun updateTxns(list: List<Txn>)
+
+    /** Moves expenses into the app's category scheme; returns how many transactions changed category. */
+    @Transaction
+    suspend fun applyCategoryScheme(): Int {
+        val (categories, changed) = reorganizeCategories(allCategoriesOnce(), allTxnsOnce())
+        clearCategories()
+        insertCategories(categories)
+        updateTxns(changed)
+        return changed.size
     }
 
     @Transaction

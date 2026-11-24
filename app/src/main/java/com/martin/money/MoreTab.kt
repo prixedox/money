@@ -116,7 +116,7 @@ fun MoreTab(dao: MoneyDao, secrets: SecretStore) {
     when (val p = pending) {
         is Pending.Ledger -> ConfirmDialog("Import Money Manager data?", p.summary, "Replace", {
             pending = null
-            work("Import") { dao.replaceLedger(p.plan); mainToast("Imported ${p.plan.txns.size} transactions") }
+            work("Import") { dao.replaceLedger(p.plan); dao.applyCategoryScheme(); mainToast("Imported ${p.plan.txns.size} transactions") }
         }) { pending = null }
         is Pending.Snapshots -> ConfirmDialog(
             "Replace investing history?",

@@ -158,7 +158,7 @@ fun EditTxnScreen(dao: MoneyDao, txnId: Long?, close: () -> Unit) {
                             selected = selectedRoot?.id == p.id,
                             onClick = { categoryId = p.id },
                             label = { Text(p.name) },
-                            leadingIcon = { Icon(categoryIcon(p.name), null, Modifier.size(18.dp), tint = categoryColor(p)) },
+                            leadingIcon = { val (icon, color) = categoryStyle(p); Icon(icon, null, Modifier.size(18.dp), tint = color) },
                         )
                     }
                     AssistChip({ addCategoryUnder = null; addingCategory = true }, { Text("New") }, leadingIcon = { Icon(Icons.Default.Add, null, Modifier.size(18.dp)) })

@@ -19,7 +19,7 @@ val Palette = listOf(
 )
 
 @Composable
-fun Donut(values: List<Long>, modifier: Modifier = Modifier, size: Dp = 200.dp) {
+fun Donut(values: List<Long>, colors: List<Color>, modifier: Modifier = Modifier, size: Dp = 200.dp) {
     val total = values.sum().toFloat()
     Canvas(modifier.height(size).fillMaxWidth()) {
         if (total <= 0f) return@Canvas
@@ -29,7 +29,7 @@ fun Donut(values: List<Long>, modifier: Modifier = Modifier, size: Dp = 200.dp) 
         var start = -90f
         values.forEachIndexed { i, v ->
             val sweep = v / total * 360f
-            drawArc(Palette[i % Palette.size], start, sweep, false, topLeft + Offset(stroke / 2, stroke / 2),
+            drawArc(colors[i], start, sweep, false, topLeft + Offset(stroke / 2, stroke / 2),
                 Size(d - stroke, d - stroke), style = Stroke(stroke))
             start += sweep
         }

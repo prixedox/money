@@ -98,17 +98,16 @@ fun categoryLabel(id: Long?, byId: Map<Long, Category>): String {
 /** Top-level category name, used for the icon and color. */
 fun rootCategory(id: Long?, byId: Map<Long, Category>): Category? = id?.let { byId[it] }?.let { c -> c.parentId?.let { byId[it] } ?: c }
 
-// The last two palette entries are gray and brown, which read as "disabled"; categories use the vivid ones.
-fun categoryColor(root: Category?) = root?.let { Palette[(it.id % 8).toInt()] } ?: Muted
-
 @Composable
-private fun TxnRow(t: Txn, accountName: Map<Long, String>, categoryById: Map<Long, Category>, onClick: () -> Unit) {
+fun TxnRow(t: Txn, accountName: Map<Long, String>, categoryById: Map<Long, Category>, showDate: Boolean = false, onClick: () -> Unit) {
     val isTransfer = t.type == TxnType.TRANSFER
     val root = rootCategory(t.categoryId, categoryById)
     val title = if (isTransfer) "Transfer" else categoryLabel(t.categoryId, categoryById)
-    val sub = if (isTransfer) "${accountName[t.accountId]} → ${accountName[t.toAccountId]}" else listOf(t.note, accountName[t.accountId].orEmpty()).filter { it.isNotBlank() }.joinToString(" · ")
+    val sub = if (isTransfer) "${accountName[t.accountId]} → ${accountName[t.toAccountId]}"
+        else listOfNotNull(formatDay(localDate(t.date)).takeIf { showDate }, t.note, accountName[t.accountId]).filter { it.isNotBlank() }.joinToString(" · ")
     Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        IconBubble(categoryIcon(if (isTransfer) null else root?.name), if (isTransfer) Muted else categoryColor(root))
+        val (icon, color) = categoryStyle(if (isTransfer) null else root)
+        IconBubble(icon, color)
         Column(Modifier.weight(1f).padding(start = 12.dp)) {
             Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Medium)
             Text(sub, style = MaterialTheme.typography.bodySmall, color = Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)

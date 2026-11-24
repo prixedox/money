@@ -2,6 +2,7 @@
 
 package com.martin.money
 
+import android.content.Context
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -15,6 +16,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import java.time.YearMonth
 
@@ -31,6 +33,7 @@ class MainActivity : ComponentActivity() {
 sealed interface Overlay {
     data class EditTxn(val id: Long?) : Overlay
     data class EditSnapshot(val id: Long?) : Overlay
+    data class Category(val rootId: Long) : Overlay
 }
 
 private enum class Tab(val label: String, val icon: ImageVector) {
@@ -45,12 +48,25 @@ private enum class Tab(val label: String, val icon: ImageVector) {
 fun App(dao: MoneyDao, secrets: SecretStore) {
     var tab by remember { mutableStateOf(Tab.Trans) }
     var month by remember { mutableStateOf(YearMonth.now()) }
-    var overlay by remember { mutableStateOf<Overlay?>(null) }
-    BackHandler(enabled = overlay != null) { overlay = null }
+    // A stack, so a transaction opened from a category screen returns to that screen.
+    var overlays by remember { mutableStateOf(listOf<Overlay>()) }
+    val push: (Overlay) -> Unit = { overlays = overlays + it }
+    val pop: () -> Unit = { overlays = overlays.dropLast(1) }
+    BackHandler(enabled = overlays.isNotEmpty()) { pop() }
+    val context = LocalContext.current
+    LaunchedEffect(Unit) {
+        val prefs = context.getSharedPreferences("ui", Context.MODE_PRIVATE)
+        if (prefs.getInt("categoryScheme", 0) < 1) {
+            val moved = dao.applyCategoryScheme()
+            prefs.edit().putInt("categoryScheme", 1).apply()
+            if (moved > 0) toast(context, "Categories reorganized: $moved transactions moved")
+        }
+    }
 
-    when (val o = overlay) {
-        is Overlay.EditTxn -> { EditTxnScreen(dao, o.id) { overlay = null }; return }
-        is Overlay.EditSnapshot -> { EditSnapshotScreen(dao, secrets, o.id) { overlay = null }; return }
+    when (val o = overlays.lastOrNull()) {
+        is Overlay.EditTxn -> { EditTxnScreen(dao, o.id, pop); return }
+        is Overlay.EditSnapshot -> { EditSnapshotScreen(dao, secrets, o.id, pop); return }
+        is Overlay.Category -> { CategoryScreen(dao, o.rootId, month, { month = it }, { push(Overlay.EditTxn(it)) }, pop); return }
         null -> {}
     }
 
@@ -78,11 +94,11 @@ fun App(dao: MoneyDao, secrets: SecretStore) {
         },
         floatingActionButton = {
             when (tab) {
-                Tab.Trans, Tab.Stats -> FloatingActionButton(onClick = { overlay = Overlay.EditTxn(null) }, containerColor = Coral, contentColor = Color.White) {
+                Tab.Trans, Tab.Stats -> FloatingActionButton(onClick = { push(Overlay.EditTxn(null)) }, containerColor = Coral, contentColor = Color.White) {
                     Icon(Icons.Default.Add, "Add transaction")
                 }
                 Tab.Invest -> ExtendedFloatingActionButton(
-                    onClick = { overlay = Overlay.EditSnapshot(null) }, containerColor = Coral, contentColor = Color.White,
+                    onClick = { push(Overlay.EditSnapshot(null)) }, containerColor = Coral, contentColor = Color.White,
                     icon = { Icon(Icons.Default.Add, null) }, text = { Text("Snapshot") },
                 )
                 else -> {}
@@ -91,10 +107,10 @@ fun App(dao: MoneyDao, secrets: SecretStore) {
     ) { pad ->
         Box(Modifier.padding(pad)) {
             when (tab) {
-                Tab.Trans -> TransactionsTab(dao, month, { month = it }) { overlay = Overlay.EditTxn(it) }
-                Tab.Stats -> StatsTab(dao, month) { month = it }
+                Tab.Trans -> TransactionsTab(dao, month, { month = it }) { push(Overlay.EditTxn(it)) }
+                Tab.Stats -> StatsTab(dao, month, { month = it }) { push(Overlay.Category(it)) }
                 Tab.Accounts -> AccountsTab(dao)
-                Tab.Invest -> InvestTab(dao, secrets) { overlay = Overlay.EditSnapshot(it) }
+                Tab.Invest -> InvestTab(dao, secrets) { push(Overlay.EditSnapshot(it)) }
                 Tab.More -> MoreTab(dao, secrets)
             }
         }
