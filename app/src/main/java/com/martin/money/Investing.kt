@@ -1,0 +1,94 @@
+package com.martin.money
+
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import kotlin.math.pow
+
+/** The derived columns of the investing sheet, computed the same way as its formulas. */
+data class SnapshotStats(
+    val stocksCzk: Double,
+    val cryptoCzk: Double,
+    val totalCzk: Double,
+    val totalEur: Double,
+    val stocksPrincipal: Double,
+    val totalPrincipal: Double,
+    val profit: Double,
+    val profitPct: Double,
+    val stocksWeight: Double,
+    val cryptoWeight: Double,
+    val stocksProfit: Double,
+    val cryptoProfit: Double,
+)
+
+fun Snapshot.stats(): SnapshotStats {
+    val stocksCzk = degiroEur * eurCzk + t212Czk
+    val cryptoCzk = coinbaseEur * eurCzk
+    val totalCzk = stocksCzk + cryptoCzk
+    val stocksPrincipal = t212Principal + degiroPrincipal
+    val totalPrincipal = stocksPrincipal + cryptoPrincipal
+    val profit = totalCzk - totalPrincipal
+    return SnapshotStats(
+        stocksCzk = stocksCzk,
+        cryptoCzk = cryptoCzk,
+        totalCzk = totalCzk,
+        totalEur = if (eurCzk > 0) totalCzk / eurCzk else 0.0,
+        stocksPrincipal = stocksPrincipal,
+        totalPrincipal = totalPrincipal,
+        profit = profit,
+        profitPct = if (totalPrincipal > 0) profit / totalPrincipal else 0.0,
+        stocksWeight = if (totalCzk > 0) stocksCzk / totalCzk else 0.0,
+        cryptoWeight = if (totalCzk > 0) cryptoCzk / totalCzk else 0.0,
+        stocksProfit = stocksCzk - stocksPrincipal,
+        cryptoProfit = cryptoCzk - cryptoPrincipal,
+    )
+}
+
+private val sheetDate = DateTimeFormatter.ofPattern("dd.MM.yyyy")
+
+/** Parses the investingData sheet exported as CSV. Derived columns are ignored and recomputed. */
+fun parseInvestingCsv(text: String): List<Snapshot> {
+    val rows = parseCsv(text)
+    require(rows.isNotEmpty()) { "The investing CSV is empty." }
+    val header = rows.first().map { it.trim().lowercase() }
+    fun col(name: String): Int = header.indexOf(name).also {
+        require(it >= 0) { "Investing CSV has no '$name' column. Found: ${header.joinToString()}" }
+    }
+    val date = col("date")
+    val degiro = col("degiro")
+    val coinbase = col("coinbase")
+    val t212 = col("t212 czk")
+    val rate = col("exchange rate")
+    val t212P = col("t212 principal")
+    val degiroP = col("degiro principal")
+    val cryptoP = col("crypto principal")
+
+    return rows.drop(1).filter { it.getOrNull(date).orEmpty().isNotBlank() }.mapIndexed { i, row ->
+        val line = i + 2
+        fun num(c: Int): Double = parseCzechNumber(row.getOrElse(c) { "" })
+            ?: throw IllegalArgumentException("Row $line, column '${header[c]}': '${row.getOrNull(c)}' is not a number.")
+        val day = runCatching { LocalDate.parse(row[date].trim(), sheetDate) }
+            .getOrElse { throw IllegalArgumentException("Row $line: date '${row[date]}' is not dd.MM.yyyy.") }
+        Snapshot(
+            epochDay = day.toEpochDay(),
+            degiroEur = num(degiro),
+            coinbaseEur = num(coinbase),
+            t212Czk = num(t212),
+            eurCzk = num(rate),
+            t212Principal = num(t212P),
+            degiroPrincipal = num(degiroP),
+            cryptoPrincipal = num(cryptoP),
+        )
+    }.associateBy { it.epochDay }.values.sortedBy { it.epochDay }
+}
+
+/** Capital whose [withdrawalRate] per year pays [monthlyGoal] every month (the 4 % rule). */
+fun requiredCapital(monthlyGoal: Double, withdrawalRate: Double): Double = monthlyGoal * 12 / withdrawalRate
+
+/** Monthly investment needed to grow [current] into [target] within [years] at [annualReturn], compounded monthly. */
+fun requiredMonthlyContribution(target: Double, current: Double, years: Int, annualReturn: Double): Double {
+    val n = years * 12
+    val r = annualReturn / 12
+    val currentGrown = current * (1 + r).pow(n)
+    if (currentGrown >= target) return 0.0
+    return if (r == 0.0) (target - currentGrown) / n else (target - currentGrown) * r / ((1 + r).pow(n) - 1)
+}
