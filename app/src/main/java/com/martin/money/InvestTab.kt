@@ -63,7 +63,7 @@ private fun SummaryCard(s: Snapshot) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text("Portfolio · ${formatDay(LocalDate.ofEpochDay(s.epochDay))}", color = Muted, style = MaterialTheme.typography.bodySmall)
             Text(formatCzk(st.totalCzk), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-            Text("€ ${groupThousands(st.totalEur.toLong())}  ·  EUR/CZK ${formatNumber(s.eurCzk, 3)}", color = Muted)
+            Text("€ ${groupThousands(kotlin.math.round(st.totalEur).toLong())}  ·  EUR/CZK ${formatNumber(s.eurCzk, 3)}", color = Muted)
             Text("Profit ${formatCzk(st.profit)}  (${formatPercent(st.profitPct)})", color = signColor(st.profit), fontWeight = FontWeight.SemiBold)
             Text("Invested ${formatCzk(st.totalPrincipal)}")
             HorizontalDivider(Modifier.padding(vertical = 4.dp))
