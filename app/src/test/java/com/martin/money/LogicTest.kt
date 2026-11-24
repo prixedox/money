@@ -169,4 +169,19 @@ class LogicTest {
         val broken = b.copy(txns = listOf(Txn(1, TxnType.EXPENSE, 123, 9, amount = 1)))
         assertTrue(runCatching { parseBackup(broken.toJson()) }.exceptionOrNull()!!.message!!.contains("missing account"))
     }
+
+    @Test
+    fun xlsxWithStreamedEntriesLikeMoneyManagerReads() {
+        // Entries written to a non-seekable stream carry size 0 in the local header plus a data descriptor,
+        // which is how Money Manager's real export is built.
+        val out = ByteArrayOutputStream()
+        ZipOutputStream(out).use { zip ->
+            zip.putNextEntry(ZipEntry("xl/worksheets/sheet1.xml"))
+            zip.write("<worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetData><row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>Date</t></is></c></row></sheetData></worksheet>".toByteArray())
+        }
+        val bytes = out.toByteArray()
+        // Java writes sizes into the local header only for STORED entries; DEFLATED ones get the data descriptor.
+        assertEquals(0x08, bytes[6].toInt() and 0x08)
+        assertEquals(listOf(listOf("Date")), readXlsx(bytes))
+    }
 }

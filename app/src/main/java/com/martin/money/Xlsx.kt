@@ -2,7 +2,8 @@ package com.martin.money
 
 import org.w3c.dom.Element
 import java.io.ByteArrayInputStream
-import java.util.zip.ZipInputStream
+import java.io.File
+import java.util.zip.ZipFile
 import javax.xml.parsers.DocumentBuilderFactory
 
 /**
@@ -14,12 +15,19 @@ fun readXlsx(bytes: ByteArray): List<List<String>> {
         "This is an old .xls file. Open it in Google Sheets or Excel and save it as .xlsx, or export as CSV."
     }
     val parts = mutableMapOf<String, ByteArray>()
-    ZipInputStream(ByteArrayInputStream(bytes)).use { zip ->
-        generateSequence { zip.nextEntry }.forEach { entry ->
-            if (entry.name == "xl/sharedStrings.xml" || entry.name.startsWith("xl/worksheets/sheet")) {
-                parts[entry.name] = zip.readBytes()
-            }
+    // Read via the central directory: Money Manager writes local headers with size 0, which ZipInputStream rejects.
+    val tmp = File.createTempFile("import", ".xlsx")
+    try {
+        tmp.writeBytes(bytes)
+        ZipFile(tmp).use { zip ->
+            zip.entries().asSequence()
+                .filter { it.name == "xl/sharedStrings.xml" || it.name.startsWith("xl/worksheets/sheet") }
+                .forEach { entry -> parts[entry.name] = zip.getInputStream(entry).use { it.readBytes() } }
         }
+    } catch (e: java.util.zip.ZipException) {
+        throw IllegalArgumentException("Not an .xlsx file (${e.message}).", e)
+    } finally {
+        tmp.delete()
     }
     val sheetName = parts.keys.filter { it.startsWith("xl/worksheets/sheet") }
         .minByOrNull { it.filter(Char::isDigit).toIntOrNull() ?: Int.MAX_VALUE }
