@@ -3,9 +3,10 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
 
-    <!-- No cloud backup: connector secrets are bound to this device's keystore; use the app's own JSON export. -->
     <application
-        android:allowBackup="false"
+        android:allowBackup="true"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="@xml/backup_rules"
         android:icon="@mipmap/ic_launcher"
         android:label="Money"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">

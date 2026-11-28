@@ -26,7 +26,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val dao = AppDb.get(this).dao()
         val secrets = SecretStore(this)
-        setContent { AppTheme { Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { App(dao, secrets) } } }
+        setContent { AppTheme { Surface(Modifier.fillMaxSize().imePadding(), color = MaterialTheme.colorScheme.background) { App(dao, secrets) } } }
     }
 }
 

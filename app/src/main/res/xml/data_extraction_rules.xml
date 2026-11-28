@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ledger and settings go to Google's daily app backup; secrets.xml stays out because its keystore key never leaves the phone. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <include domain="database" path="." />
+        <include domain="sharedpref" path="ui.xml" />
+        <include domain="sharedpref" path="plan.xml" />
+    </cloud-backup>
+    <device-transfer>
+        <include domain="database" path="." />
+        <include domain="sharedpref" path="ui.xml" />
+        <include domain="sharedpref" path="plan.xml" />
+    </device-transfer>
+</data-extraction-rules>
